@@ -143,7 +143,11 @@ for i in 1:14
         heur = subsystemAPP(probParams)
         endTimeHeur = time()
 
-        outDict[(i,budget)] = [[exact, endTimeExact - startTimeExact],[heur, endTimeHeur-startTimeHeur]]
+	startTimeDop = time()
+	dop = subsystemBODOP(probParams)
+	endTimeDop = time()
+	
+        outDict[(i,budget)] = [[exact, endTimeExact - startTimeExact],[heur, endTimeHeur-startTimeHeur],[dop, endTimeDop-startTimeDop]]
         progress = progress * string((i,budget)) * " " * string(now()) * "\n"
         open(progressFilename,"w") do file
             write(file, progress)
@@ -252,37 +256,111 @@ for i in 1:14
     end
 end
 
-# (1, 16) #negligible
-# (2, 24) #negligible
-# (3, 12) #easily spotted but minor
-# (3, 32) #negligible
-# (4, 16) #easily spotted but minor
 # (5, 12) #major, with domination
-# (5, 15) #negligible, also APP produces far more solutions
-# (5, 24) #easily spotted but minor
+# (5, 24) #easily spotted but minor, and two instances of domination
 # (6, 24) #easily spotted but minor
-# (7, 28) #negligible 
-# (8, 20) #negligible 
+# (8, 20) #
 # (9, 49) #one missed, but dominated but an APP solution. Due to numerical error (LFR around -23)
 # (10, 20) #easily spotted but minor
-# (10, 40) #easily spotted but minor
 # (12, 24) #negligible 
 # (13, 25) #easily spotted but minor
 # (13, 30) #One easily spotted. For the other, APP fails to produce maximum reliability solution
 # (13, 35) #Exact produces point dominated by itself due to numerical error
 # (13, 40) #Similar to above 
-# (14, 36) #easily spotted but minor
-# (14, 42) #negligible 
+# (14, 36) #
 # (14, 48) #one missed, but dominated but an APP solution. Due to numerical error (LFR around -23)
 
-instance = outDict[(14,48)]
+#Find domination of APP vs DOP
+
+for i in 1:14
+    wMin = minimum(ws[i])
+    compSet = [masterComponentSet[i]]
+
+    for mult in 3:8
+        budget = mult*wMin 
+        budgets = [budget,budget]
+
+        print("Instance: ")
+        print((i,budget))
+        print(": ")
+        heur = outDict[(i,budget)][2][1]
+        dop = outDict[(i,budget)][3][1]
+        
+        #check for domination
+        dominated = 0
+
+        for dopIndex in eachindex(dop[1])
+            dopOpCost = dop[1][dopIndex]
+            dopRel = dop[2][dopIndex]
+            for heurIndex in eachindex(heur[1])
+                heurOpCost = heur[1][heurIndex]
+                heurRel = heur[2][heurIndex]
+
+                if ((heurOpCost - dopOpCost)/heurOpCost <= -0.01 && heurRel <= dopRel) || (heurOpCost <= dopOpCost && (heurRel - dopRel)/abs(heurRel) < -0.01)
+                    dominated += 1
+                    break
+                end 
+            end
+        end
+        println(dominated)
+        push!(outDict[(i,budget)],dominated)
+    end
+end
+
+#Instance 5,12 investigation (can be adapted to check (5,24))
+index = (5,12)
+instance = outDict[index]
 exactOpCosts = instance[1][1][2]
 exactRels = instance[1][1][3]
+exactDesigns = instance[1][1][4]
 
 heurOpCosts = instance[2][1][1]
 heurRels = instance[2][1][2]
+heurDesigns = instance[2][1][4]
+heurDesignsUnique = []
+for h in heurDesigns 
+    if !(h in heurDesignsUnique)
+        push!(heurDesignsUnique, h)
+    end
+end
+heurDesignsUnique
 
 StatsPlots.plot(exactOpCosts, exactRels, seriestype=:scatter, label = "Exact")
 StatsPlots.plot!(heurOpCosts, heurRels, seriestype=:scatter, label = "APP")
+xlabel!("Operational Costs")
+ylabel!("LFR")
 
-outDict[(14,48)][4][1]
+exactDesigns[1]
+ks = [3,4,2] #max number of copies of each component
+
+#Convert solutions to general integer 
+exactDesignsNice = [[Int(sum(exactDesign[1,j,k] for k in 1:ks[j])) for j in 1:3] for exactDesign in exactDesigns]
+
+#Find all unique design solutions
+exactDesignsU = []
+for e in exactDesignsNice
+    if !(e in exactDesignsU)
+        push!(exactDesignsU,e)
+    end
+end
+
+exactDesignsU
+
+
+#Repair cost variation for instance 6,20
+compSet = deepcopy(masterComponentSet[6])
+compSet[1].r = 500.0
+compSet[2].r = 500.0
+compSet = [compSet]
+budgets = [20,20]
+probParamsPre = ProblemParamsPreM(compSet,budgets) 
+probParams = ProblemParamsPostM(probParamsPre)
+dop = subsystemBODOP(probParams)
+heur = subsystemAPP(probParams) 
+
+StatsPlots.plot(dop[1],dop[2], seriestype=:scatter, markersize = 7, label = "DOP")
+StatsPlots.plot!(heur[1],heur[2], seriestype=:scatter, label = "IDDMP (APP)")
+xlabel!("Operational Costs")
+ylabel!("LFR")
+
+savefig("Instance[6-20]r=500-500.pdf")
