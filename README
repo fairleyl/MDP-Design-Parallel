@@ -1,0 +1,4 @@
+-functions.jl contains all imports and functions written for this work
+-testing.jl contains the code for the experiments run in the paper
+
+NOTE: We use our own fork of MultiObjectiveAlgorithms.jl with a modified version of Dichotomy, which can be found at https://github.com/fairleyl/MultiObjectiveAlgorithms.jl. This must be the only version of MOA installed for the code to work as-is.

@@ -5,7 +5,7 @@ using JuMP, Gurobi
 using SharedArrays
 using ProgressMeter
 import Base.copy
-import MultiObjectiveAlgorithms as MOA
+import MultiObjectiveAlgorithms as MOA #Must be the fairleyl fork for numerical stability!
 
 ############################
 #Cartesian Product Functions 

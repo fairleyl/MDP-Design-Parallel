@@ -1,6 +1,6 @@
 println("Start")
-ENV["GUROBI_HOME"] = "/home/fairleyl/gurobi1103/linux64"
-ENV["GRB_LICENSE_FILE"]="/home/fairleyl/gurobi1103/gurobi.lic"
+ENV["GUROBI_HOME"] = "/home/fairleyl/gurobi1103/linux64" #edit to point to your own gurobi installation
+ENV["GRB_LICENSE_FILE"]="/home/fairleyl/gurobi1103/gurobi.lic" #and licence
 ENV["GUROBI_JL_USE_GUROBI_JLL"] = "false"
 using Gurobi
 const GRB_ENV = Gurobi.Env()
